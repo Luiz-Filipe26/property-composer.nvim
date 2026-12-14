@@ -15,6 +15,20 @@ local M
 
 ---@class PropertyComposerUtils
 M = {
+    ---Return distinct strings in the order of their first occurrence.
+    ---@param strings string[]
+    ---@return string[]
+    unique_strings = function(strings)
+        local unique, seen = {}, {}
+        for _, value in ipairs(strings) do
+            if not seen[value] then
+                unique[#unique + 1] = value
+                seen[value] = true
+            end
+        end
+        return unique
+    end,
+
     ---Limit a number to the supplied bounds. An omitted bound has no effect.
     ---@param value number
     ---@param min? number

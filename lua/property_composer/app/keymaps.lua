@@ -1,4 +1,5 @@
 local nvim_editor = require("property_composer.support.nvim_editor")
+local utils = require("property_composer.support.utils")
 
 local defaults = {
     activate_collection_hint = "<C-g>",
@@ -232,7 +233,7 @@ P = {
     ---@return string[]
     format_keymap_for_display = function(keymap)
         local aliases = type(keymap) == "string" and { keymap } or keymap
-        return vim.list.unique(vim.tbl_map(M.format_key_for_display, aliases))
+        return utils.unique_strings(vim.tbl_map(M.format_key_for_display, aliases))
     end,
 
     ---Format one special key, preserving literal letter case.
