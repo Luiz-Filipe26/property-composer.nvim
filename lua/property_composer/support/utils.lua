@@ -243,14 +243,6 @@ M = {
         end
         error("No text layout item at index " .. item_index)
     end,
-
-    feed_keys = function(keys)
-        vim.api.nvim_feedkeys(
-            vim.api.nvim_replace_termcodes(keys, true, false, true),
-            "in",
-            false
-        )
-    end,
 }
 
 return M

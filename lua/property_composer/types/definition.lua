@@ -31,6 +31,8 @@
 
 ---@alias PropertyComposer.ElementId string
 ---@alias PropertyComposer.CollectionId string
+
+---A single Unicode character used to select a collection.
 ---@alias PropertyComposer.Hint string
 
 ---@alias PropertyComposer.Scalar string|number|boolean

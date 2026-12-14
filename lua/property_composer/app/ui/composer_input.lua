@@ -43,11 +43,6 @@ local M, P
 
 ---@class PropertyComposerInput
 M = {
-    ---@return boolean
-    is_editor_active = function()
-        return active_surface ~= nil and vim.api.nvim_buf_is_loaded(active_surface.buffer)
-    end,
-
     ---Open the document window with caller-prepared text and geometry.
     ---@param request PropertyComposerInputOpenRequest
     open = function(request)

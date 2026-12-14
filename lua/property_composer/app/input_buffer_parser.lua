@@ -125,21 +125,6 @@ M = {
 
         return results, values, declared_properties
     end,
-
-    ---Return every recognized property name in document order, including repeats.
-    ---@param document_text string
-    ---@return PropertyComposer.ElementId[] property_ids
-    parse_properties = function(document_text)
-        local property_ids = {}
-        local results = M.parse_document(document_text)
-        for _, result in ipairs(results) do
-            if result.property_id then
-                property_ids[#property_ids + 1] = result.property_id
-            end
-        end
-
-        return property_ids
-    end,
 }
 
 ---@class PropertyInputBufferParserPrivate

@@ -60,8 +60,7 @@ M = {
         local properties = {}
 
         for _, property_id in ipairs(collection.items) do
-            local element = assert(catalog.elements[property_id], "Unknown property: " .. property_id)
-            properties[#properties + 1] = { id = property_id, element = element }
+            properties[#properties + 1] = { id = property_id, element = catalog.elements[property_id] }
         end
 
         return properties
@@ -140,12 +139,19 @@ P = {
             }
 
             if collection.hint then
+                assert(vim.fn.strchars(collection.hint) == 1,
+                    ("Hint for collection '%s' must be exactly one Unicode character"):format(collection.id))
                 local existing_id = collection_ids_by_hint[collection.hint]
                 if existing_id then
                     error(("Collection hint '%s' is shared by '%s' and '%s'")
                         :format(collection.hint, existing_id, collection.id))
                 end
                 collection_ids_by_hint[collection.hint] = collection.id
+            end
+
+            for _, property_id in ipairs(collection.items) do
+                assert(definition.elements[property_id],
+                    ("Collection '%s' references unknown property '%s'"):format(collection.id, property_id))
             end
 
             collections_by_id[collection.id] = collection
