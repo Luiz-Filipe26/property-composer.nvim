@@ -22,7 +22,6 @@ local COLLECTION_HEIGHT = 4
 ---@field initial_collection_id? PropertyComposer.CollectionId
 ---@field initial_text string
 ---@field environment PropertyComposer.Environment
----@field auto_suggestion? boolean
 ---@field on_confirm fun(values: PropertyComposer.Values)
 ---@field cancel_composition fun() Cancel the session immediately.
 
@@ -88,7 +87,6 @@ P = {
                 title = "   Document ",
             }),
             environment = request.environment,
-            auto_suggestion = request.auto_suggestion,
             on_confirm = request.on_confirm,
             cancel_composition = request.cancel_composition,
             on_unexpected_close = function()

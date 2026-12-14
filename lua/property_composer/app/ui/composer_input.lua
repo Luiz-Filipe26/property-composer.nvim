@@ -17,7 +17,6 @@ local toast_marks = nvim_editor.create_namespace_ctx()
 ---@field initial_text string Already formatted by the caller.
 ---@field window_config vim.api.keyset.win_config
 ---@field environment PropertyComposer.Environment
----@field auto_suggestion? boolean
 ---@field on_confirm fun(values: PropertyComposer.Values) Receives only explicitly declared, validated values.
 ---@field cancel_composition fun() Cancel the session immediately.
 ---@field on_unexpected_close? fun() Called after the input and its auxiliary windows have closed.
@@ -57,7 +56,7 @@ M = {
         active_surface = surface
         if not nvim_editor.is_in_insert_mode() then
             vim.cmd.startinsert()
-        elseif request.auto_suggestion then
+        else
             P.request_automatic_suggestions(surface)
         end
     end,
@@ -107,9 +106,7 @@ P = {
             P.attach_document_commands(input)
             P.observe_document(input)
             property_suggestions.observe_document(buffer)
-            if request.auto_suggestion then
-                P.observe_automatic_suggestions(input)
-            end
+            P.observe_automatic_suggestions(input)
             return input
         end)
 
@@ -241,18 +238,24 @@ P = {
         if row == surface.auto_suggestion_row then
             return
         end
-        surface.auto_suggestion_row = row
+        surface.auto_suggestion_row = nil
         if not utils.is_blank_line(nvim_editor.get_buffer_line(surface.buffer, row)) then
+            surface.auto_suggestion_row = row
             return
         end
 
         -- Let the entry into Insert or the document finish before opening the popup.
         vim.schedule(function()
             if active_surface == surface
+                and row ~= surface.auto_suggestion_row
                 and nvim_editor.is_editing_line(surface.window, row)
                 and utils.is_blank_line(nvim_editor.get_buffer_line(surface.buffer, row))
             then
-                P.open_property_suggestions(surface, "automatic")
+                local collection_id = assert(collection_panel.get_active_collection_id(), "The collection panel must be open")
+                if property_catalog.is_auto_suggestion_enabled(collection_id) then
+                    surface.auto_suggestion_row = row
+                    P.open_property_suggestions(surface, collection_id, "automatic")
+                end
             end
         end)
     end,
@@ -266,14 +269,15 @@ P = {
             property_suggestions.close()
             P.open_property_value_editor(surface, position.row)
         else
-            P.open_property_suggestions(surface, "explicit")
+            local collection_id = assert(collection_panel.get_active_collection_id(), "The collection panel must be open")
+            P.open_property_suggestions(surface, collection_id, "explicit")
         end
     end,
 
     ---@param surface PropertyComposerInputSurface
+    ---@param collection_id PropertyComposer.CollectionId
     ---@param origin PropertySuggestionOrigin
-    open_property_suggestions = function(surface, origin)
-        local collection_id = assert(collection_panel.get_active_collection_id(), "The collection panel must be open")
+    open_property_suggestions = function(surface, collection_id, origin)
         local anchor = nvim_editor.get_cursor_position(surface.window)
         property_suggestions.open({
             anchor = anchor,

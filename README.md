@@ -41,9 +41,8 @@ local composer = require("property_composer")
 composer.open_property_composer({
     definition = {
         title = "Build settings",
-        auto_suggestion = true,
         collections = {
-            { id = "build", label = "Build", hint = "b",
+            { id = "build", label = "Build", hint = "b", auto_suggestion = true,
               items = { "project_name", "mode", "jobs", "targets" } },
         },
         selector = { collections = { "build" }, initial_collection = "build" },
@@ -94,7 +93,7 @@ Use one assignment per line, such as `project_name = "Example"`, `jobs = 4`, `te
 | **Esc** | Dismiss the active popup. In the document's Normal mode, request cancellation. |
 | **F1** | Show help with the configured shortcuts. |
 
-Selecting a new property inserts its declaration and opens its value editor when one is available. Selecting a property that is already declared takes you to its existing declaration. To offer undeclared properties automatically on blank lines, set `auto_suggestion = true`. Suggestions follow the order of the active collection.
+Selecting a new property inserts its declaration and opens its value editor when one is available. Selecting a property that is already declared takes you to its existing declaration. Set `auto_suggestion = true` on a collection to offer its undeclared properties automatically on blank lines while that collection is active. Automatic suggestions are off by default and always off in **All**. Explicit suggestions work in every collection and include declared properties. Suggestions follow the order of the active collection.
 
 ### Validation and cancellation
 

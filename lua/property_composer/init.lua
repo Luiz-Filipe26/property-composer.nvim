@@ -52,7 +52,6 @@ P = {
             initial_collection_id = request.definition.selector.initial_collection,
             initial_text = text,
             environment = request.environment or { cwd = vim.fn.getcwd() },
-            auto_suggestion = request.definition.auto_suggestion,
             on_confirm = function(values)
                 if P.close_session(session) then
                     request.on_confirm(values)

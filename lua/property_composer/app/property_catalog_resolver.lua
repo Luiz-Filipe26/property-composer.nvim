@@ -32,6 +32,13 @@ M = {
         return P.get_active_catalog().visible_collections
     end,
 
+    ---@param collection_id PropertyComposer.CollectionId
+    ---@return boolean
+    is_auto_suggestion_enabled = function(collection_id)
+        local catalog = P.get_active_catalog()
+        return P.get_collection(catalog.collections_by_id, collection_id).auto_suggestion == true
+    end,
+
     ---Return the active property definitions. Treat the registry as read-only.
     ---@return PropertyComposer.Elements
     get_elements = function()
@@ -128,6 +135,7 @@ P = {
                 label = declared_collection.label,
                 description = declared_collection.description,
                 hint = declared_collection.hint and declared_collection.hint:lower() or nil,
+                auto_suggestion = declared_collection.auto_suggestion,
                 items = utils.normalize_sequence(declared_collection.items),
             }
 

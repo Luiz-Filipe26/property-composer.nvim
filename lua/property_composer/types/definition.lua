@@ -5,7 +5,6 @@
 ---@field elements PropertyComposer.Elements
 ---@field collections PropertyComposer.Collection[]
 ---@field selector PropertyComposer.ComposerSelectorConfig
----@field auto_suggestion? boolean Open suggestions upon entering a new property declaration. Defaults to false.
 
 ---Determines which declared collections are exposed by the
 ---composer's contextual property selector.
@@ -20,6 +19,7 @@
 ---@field label string
 ---@field description? string
 ---@field hint? PropertyComposer.Hint Stable shortcut for this collection.
+---@field auto_suggestion? boolean Open suggestions on blank lines while this collection is active. Defaults to false.
 ---@field items PropertyComposer.ElementId[]
 
 ---A snapshot of a document in progress. Entries can be absent or semantically invalid.
