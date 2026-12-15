@@ -63,7 +63,7 @@ P = {
         keymaps.attach_application_help(popup.buffer, M.close)
         popup.window = nvim_editor.open_window(popup.buffer, true, config, { wrap = true })
         vim.wo[popup.window].winblend = 0
-        vim.cmd.stopinsert()
+        nvim_editor.enter_normal_mode(popup.window)
 
         nvim_editor.on_buffer_wipeout(popup.buffer, function()
             -- An external close can wipe the buffer before Neovim finishes closing the window.

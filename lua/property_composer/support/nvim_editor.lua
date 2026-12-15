@@ -7,11 +7,6 @@ local ROUNDED_BORDER_SIZE = 2
 ---@field row integer One-based buffer line.
 ---@field column integer Zero-based byte column.
 
----@class NvimEditorEditingContext
----@field position PropertyComposerEditorPosition
----@field view vim.fn.winsaveview.ret
----@field resume_insert boolean
-
 ---@alias PropertyComposerFloatPlacement "above"|"below"
 
 ---@class PropertyComposerAnchoredWindowOptions
@@ -61,6 +56,7 @@ local RESIZE_EVENTS_BY_SCOPE = {
     window = { "WinResized" },
     window_and_editor = { "WinResized", "VimResized" },
 }
+local running_insert_leave_callback = false
 local M, P
 
 ---@class PropertyComposerNvimEditor
@@ -129,15 +125,23 @@ M = {
         vim.api.nvim_win_set_cursor(window_id, { row, 0 })
     end,
 
-    ---Begin inserting at a byte column in the focused window.
+    ---Focus a writing surface and begin inserting at its current cursor.
+    ---@param window integer
+    start_insert = function(window)
+        vim.api.nvim_set_current_win(window)
+        P.request_insert(window, false)
+    end,
+
+    ---Focus a writing surface and begin inserting at the given byte column.
     ---At the end of the line, append after its last character.
     ---@param position PropertyComposerEditorPosition
     start_insert_at = function(position)
+        vim.api.nvim_set_current_win(position.window)
         vim.api.nvim_win_set_cursor(position.window, { position.row, position.column })
-        vim.cmd.startinsert({ bang = position.column >= #M.get_cursor_line(position.window) })
+        P.request_insert(position.window, position.column >= #M.get_cursor_line(position.window))
     end,
 
-    ---Begin inserting at the end of the buffer in the focused window.
+    ---Focus the window and begin inserting at the end of its buffer.
     ---@param window integer
     start_insert_at_end = function(window)
         local buffer = vim.api.nvim_win_get_buf(window)
@@ -268,7 +272,14 @@ M = {
                 error(failure, 0)
             end
         end
+        vim.w[window_id].property_composer_surface = true
         return window_id
+    end,
+
+    ---@param window integer
+    ---@return boolean
+    owns_window = function(window)
+        return vim.w[window].property_composer_surface == true
     end,
 
     ---Create an unlisted scratch buffer that is wiped when no window displays it.
@@ -494,42 +505,40 @@ M = {
             and M.get_cursor_row(window_id) == row
     end,
 
-    ---Focus the original window if it still exists and optionally resume Insert.
-    ---Keep its live cursor. On the original line, use append when the saved column
-    ---is at or past the current end of the line.
-    ---@param return_position PropertyComposerEditorPosition
-    ---@param resume_insert boolean
-    restore_editing_focus = function(return_position, resume_insert)
-        local window_id = return_position.window
-        if not vim.api.nvim_win_is_valid(window_id) then
-            return
+    ---Focus the target window, enter Normal, and optionally continue after the mode changes.
+    ---@param window integer
+    ---@param on_enter? fun()
+    enter_normal_mode = function(window, on_enter)
+        vim.api.nvim_set_current_win(window)
+        local mode = vim.api.nvim_get_mode().mode
+        local leaving_insert = M.is_in_insert_mode(mode) or mode:sub(1, 1) == "R"
+        if on_enter and leaving_insert then
+            -- ModeChanged fires before InsertLeave. Keep the editing window focused for both.
+            vim.api.nvim_create_autocmd("InsertLeave", {
+                once = true,
+                nested = true,
+                callback = function()
+                    running_insert_leave_callback = true
+                    local ok, failure = pcall(on_enter)
+                    running_insert_leave_callback = false
+                    if not ok then error(failure, 0) end
+                end,
+            })
+        elseif on_enter and mode ~= "n" then
+            vim.api.nvim_create_autocmd("ModeChanged", {
+                pattern = "*:n",
+                once = true,
+                nested = true,
+                callback = on_enter,
+            })
         end
-
-        vim.api.nvim_set_current_win(window_id)
-        if resume_insert then
-            local row = M.get_cursor_row(window_id)
-            local line = M.get_buffer_line(vim.api.nvim_win_get_buf(window_id), row)
-            vim.cmd.startinsert({ bang = row == return_position.row and return_position.column >= #line })
+        if mode == "n" or leaving_insert then
+            -- This also cancels a startinsert request that has yet to take effect.
+            vim.cmd.stopinsert()
+        else
+            M.queue_keys_without_remapping("<Esc>")
         end
-    end,
-
-    ---Capture the view, cursor and Insert state of the focused window.
-    ---@param window_id integer
-    ---@return NvimEditorEditingContext
-    capture_editing_context = function(window_id)
-        return {
-            position = M.get_cursor_position(window_id),
-            view = vim.fn.winsaveview(),
-            resume_insert = M.is_in_insert_mode(),
-        }
-    end,
-
-    ---Restore the saved view and resume Insert if it was active.
-    ---@param context NvimEditorEditingContext
-    restore_editing_context = function(context)
-        vim.api.nvim_set_current_win(context.position.window)
-        vim.fn.winrestview(context.view)
-        M.restore_editing_focus(context.position, context.resume_insert)
+        if on_enter and mode == "n" then on_enter() end
     end,
 
     ---Put a sequence in Neovim key notation at the front of the typeahead queue.
@@ -542,6 +551,20 @@ M = {
 
 ---@class PropertyComposerNvimEditorPrivate
 P = {
+    ---@param window integer
+    ---@param append boolean
+    request_insert = function(window, append)
+        local event = vim.v.event
+        ---@cast event { new_mode?: string }
+        if running_insert_leave_callback or event.new_mode == "n" then
+            -- Run after the mode event unwinds, ahead of pending input for this window.
+            local command = append and "startinsert!" or "startinsert"
+            M.queue_keys_without_remapping(("<Cmd>if win_getid() == %d | %s | endif<CR>"):format(window, command))
+        else
+            vim.cmd.startinsert({ bang = append })
+        end
+    end,
+
     ---@param desired_height integer
     ---@param available_height table<PropertyComposerFloatPlacement, integer>
     ---@param placement_order PropertyComposerFloatPlacement[]

@@ -232,7 +232,12 @@ P = {
     ---@param keymap PropertyComposer.Keymap
     ---@return string[]
     format_keymap_for_display = function(keymap)
-        local aliases = type(keymap) == "string" and { keymap } or keymap
+        local aliases
+        if type(keymap) == "string" then
+            aliases = { keymap }
+        else
+            aliases = keymap
+        end
         return utils.unique_strings(vim.tbl_map(M.format_key_for_display, aliases))
     end,
 

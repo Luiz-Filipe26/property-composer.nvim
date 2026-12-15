@@ -2,7 +2,7 @@
 
 -- Keymaps declare keys, not callbacks or Neovim modes.
 -- The library installs them only in the relevant interaction context,
--- handles precedence and restores focus and mode when that context ends.
+-- handles precedence and returns focus in the mode used by the destination.
 -- Omitted keys use library defaults. No public action functions are required.
 
 ---@alias PropertyComposer.Keymap string|string[]

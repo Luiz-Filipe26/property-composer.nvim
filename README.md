@@ -84,9 +84,11 @@ composer.open_property_composer({
 
 Use one assignment per line, such as `project_name = "Example"`, `jobs = 4`, `tests = true`, or `targets = ["unit", "integration"]`.
 
+The document opens in Insert mode and resumes in Insert after help, suggestions, or a value editor. Text fields also resume in Insert after suggested values. Selection interfaces use Normal mode.
+
 | Default key | Action |
 | --- | --- |
-| **Ctrl+Space** | Suggest properties on a blank line or before the assignment operator. After the operator, open the value editor when available. |
+| **Ctrl+Space** | Open the value editor after the assignment operator when available. Elsewhere, suggest properties when the text from the cursor to the end of the line is blank. |
 | **Ctrl+G**, then a hint | Switch collections. Use **a** for **All**. |
 | **Tab** / **Shift+Tab** | Move through candidates in the property selector and selection editors. |
 | **Enter** | Accept the focused suggestion or confirm the active value editor. In the document, advance to the next property. |
@@ -102,6 +104,8 @@ Press **Ctrl+S**, `:w`, `:write`, or `:wq` to validate and confirm. A valid docu
 ![Build settings with a missing required property and invalid values flagged in the document](assets/diagnostics.png)
 
 In the document, `:q`, `:quit`, or **Esc** in Normal mode requests cancellation. If the text differs from its initial state, the composer asks before discarding it. Use `:q!` to discard immediately.
+
+When the composition closes, it leaves Insert mode before closing its windows and returns focus to the caller's window in Normal mode. Neovim keeps that window's cursor and view. The consumer callback runs after closing and may open another composition immediately.
 
 ## Value Editors
 
@@ -132,6 +136,8 @@ Switch a boolean value with **Space** and press **Enter** to apply it.
 ### Slider
 
 Adjust an integer or number in steps. **h** and **l** move by one step, while **H** and **L** move by ten.
+
+For decimal sliders, `precision` controls the number of displayed decimal places. Stepping and confirmation use the full internal value.
 
 ![Slider for parallel jobs with a finite range and step controls](assets/editor-slider.png)
 

@@ -23,7 +23,7 @@ local COLLECTION_HEIGHT = 4
 ---@field initial_text string
 ---@field environment PropertyComposer.Environment
 ---@field on_confirm fun(values: PropertyComposer.Values)
----@field cancel_composition fun() Cancel the session immediately.
+---@field cancel_composition fun() Cancel the session without a discard prompt.
 
 ---@class PropertyComposerView
 ---@field request PropertyComposerViewRequest
@@ -63,6 +63,16 @@ M = {
         composer_input.close()
         collection_panel.close()
     end,
+
+    ---Keep the focused composer surface, or use a remaining panel when focus is outside.
+    ---@return integer?
+    get_window_for_close = function()
+        local window = vim.api.nvim_get_current_win()
+        if nvim_editor.owns_window(window) then
+            return window
+        end
+        return composer_input.get_window() or collection_panel.get_window()
+    end,
 }
 
 ---@class PropertyComposerCompositionViewPrivate
@@ -89,12 +99,6 @@ P = {
             environment = request.environment,
             on_confirm = request.on_confirm,
             cancel_composition = request.cancel_composition,
-            on_unexpected_close = function()
-                if active_view == view then
-                    M.close()
-                    request.cancel_composition()
-                end
-            end,
         })
         view.resize_autocmd = vim.api.nvim_create_autocmd("VimResized", {
             desc = "Reflow the Property Composer panels",

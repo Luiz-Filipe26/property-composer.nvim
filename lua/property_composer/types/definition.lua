@@ -29,6 +29,7 @@
 ---@field document_property_values PropertyComposer.Values Syntactically valid values, before domain validation.
 ---@field environment PropertyComposer.Environment
 
+---A nonempty document property name without whitespace (Lua's %s) or '='.
 ---@alias PropertyComposer.ElementId string
 ---@alias PropertyComposer.CollectionId string
 

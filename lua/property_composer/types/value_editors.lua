@@ -65,7 +65,7 @@
 ---@class PropertyComposer.SliderEditor
 ---@field type "slider"
 ---@field step number
----@field precision? integer Nonnegative decimal places used when stepping a decimal slider. Defaults to 6; ignored by integer sliders.
+---@field precision? integer Nonnegative decimal places for the displayed value. Defaults to 6 and applies only to decimal sliders.
 
 
 -- ------------------------------------------------------------

@@ -1,3 +1,4 @@
+local parser = require("property_composer.app.input_buffer_parser")
 local utils = require("property_composer.support.utils")
 
 local ALL_COLLECTION_ID = "all"
@@ -186,6 +187,8 @@ P = {
     create_all_collection = function(elements)
         local property_ids = {}
         for property_id in pairs(elements) do
+            assert(parser.is_valid_property_id(property_id),
+                ("Invalid property ID %q: expected a nonempty name without whitespace or '='"):format(property_id))
             property_ids[#property_ids + 1] = property_id
         end
         table.sort(property_ids)

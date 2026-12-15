@@ -19,6 +19,7 @@ local candidate_marks = nvim_editor.create_namespace_ctx()
 ---@field origin PropertySuggestionOrigin
 ---@field environment PropertyComposer.Environment
 ---@field on_select fun(property_id: PropertyComposer.ElementId)
+---@field on_dismiss fun(position: PropertySuggestionsAnchor)
 ---@field on_select_collection? fun(): PropertyComposer.CollectionId? Select a collection by hint, or return nil.
 ---@field show_message fun(message: string) Present a temporary message in the document.
 ---@field clear_message fun() Remove the temporary message, if present.
@@ -32,7 +33,6 @@ local candidate_marks = nvim_editor.create_namespace_ctx()
 ---@field anchor PropertySuggestionsAnchor
 ---@field buffer integer
 ---@field window? integer
----@field resume_insert boolean
 ---@field candidates PropertyCatalogEntry[]
 ---@field request PropertySuggestionsSearch
 
@@ -53,12 +53,12 @@ M = {
         P.present_search(P.read_search(request, filter_text))
     end,
 
-    ---Dismiss the suggestions interaction and return to the editing surface.
+    ---Discard the suggestions interaction.
     close = function()
         unmatched_search = nil
         local popup = active_popup
         if popup then
-            P.close_popup(popup, popup.resume_insert)
+            P.close_popup(popup)
         end
     end,
 
@@ -146,7 +146,7 @@ P = {
             return
         end
         if popup then
-            P.close_popup(popup, popup.resume_insert)
+            P.dismiss_popup(popup)
         end
         unmatched_search = search
         if not was_unmatched then
@@ -200,7 +200,6 @@ P = {
         local popup = {
             anchor = vim.deepcopy(request.anchor),
             buffer = nvim_editor.create_display_buffer(),
-            resume_insert = nvim_editor.is_in_insert_mode(),
             candidates = candidates,
             request = request,
         }
@@ -214,11 +213,15 @@ P = {
     end,
 
     ---@param popup PropertySuggestionsPopup
-    ---@param resume_insert boolean
-    close_popup = function(popup, resume_insert)
+    close_popup = function(popup)
         active_popup = nil
         nvim_editor.close_window_and_discard_buffer(popup.window, popup.buffer)
-        nvim_editor.restore_editing_focus(popup.anchor, resume_insert)
+    end,
+
+    ---@param popup PropertySuggestionsPopup
+    dismiss_popup = function(popup)
+        P.close_popup(popup)
+        popup.request.on_dismiss(popup.anchor)
     end,
 
     ---@param popup PropertySuggestionsPopup
@@ -229,9 +232,7 @@ P = {
         P.render_candidate_lines(popup.buffer, lines, layout)
         P.attach_popup_keymaps(popup)
 
-        if popup.resume_insert then
-            vim.cmd.stopinsert()
-        end
+        nvim_editor.enter_normal_mode(popup.anchor.window)
         local window = nvim_editor.open_window(popup.buffer, true, config, { wrap = false })
         popup.window = window
         vim.wo[window].cursorline = true
@@ -248,7 +249,11 @@ P = {
         end)
         nvim_editor.on_buffer_wipeout(popup.buffer, function()
             if active_popup == popup then
-                active_popup = nil
+                vim.schedule(function()
+                    if active_popup == popup then
+                        P.dismiss_popup(popup)
+                    end
+                end)
             end
         end)
     end,
@@ -265,7 +270,7 @@ P = {
             confirm = function()
                 P.confirm_selection(popup)
             end,
-            cancel = M.close,
+            cancel = function() P.dismiss_popup(popup) end,
             select_collection = function()
                 P.select_collection(popup)
             end,
@@ -296,7 +301,7 @@ P = {
         local lines, layout = P.format_candidate_lines(candidates, request)
         local config = P.fit_popup_window(popup.anchor, lines, candidates)
         if not config then
-            M.close()
+            P.dismiss_popup(popup)
             return
         end
 
@@ -315,7 +320,8 @@ P = {
         local candidate = popup.candidates[row]
         if candidate then
             local on_select = popup.request.on_select
-            P.close_popup(popup, false)
+            P.close_popup(popup)
+            vim.api.nvim_set_current_win(popup.anchor.window)
             on_select(candidate.id)
         end
     end,
@@ -435,7 +441,7 @@ P = {
             -- Close after VimResized so BufWipeout can release the resize listener.
             vim.schedule(function()
                 if active_popup == popup then
-                    M.close()
+                    P.dismiss_popup(popup)
                 end
             end)
             return

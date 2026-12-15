@@ -18,8 +18,7 @@ local toast_marks = nvim_editor.create_namespace_ctx()
 ---@field window_config vim.api.keyset.win_config
 ---@field environment PropertyComposer.Environment
 ---@field on_confirm fun(values: PropertyComposer.Values) Receives only explicitly declared, validated values.
----@field cancel_composition fun() Cancel the session immediately.
----@field on_unexpected_close? fun() Called after the input and its auxiliary windows have closed.
+---@field cancel_composition fun() Cancel the session without a discard prompt.
 
 ---@class PropertyComposerInputActions
 ---@field request_contextual_assistance fun()
@@ -49,10 +48,10 @@ M = {
         assert(not active_surface, "The Property Composer input is already open")
         local surface = P.open_input_surface(request)
         active_surface = surface
-        if not nvim_editor.is_in_insert_mode() then
-            vim.cmd.startinsert()
-        else
+        if nvim_editor.is_in_insert_mode() then
             P.request_automatic_suggestions(surface)
+        else
+            nvim_editor.start_insert(surface.window)
         end
     end,
 
@@ -77,6 +76,12 @@ M = {
         property_suggestions.close()
         property_value_editor.close()
         nvim_editor.close_window_and_discard_buffer(surface.window, surface.buffer)
+    end,
+
+    ---@return integer?
+    get_window = function()
+        local window = active_surface and active_surface.window
+        return window and vim.api.nvim_win_is_valid(window) and window or nil
     end,
 }
 
@@ -118,10 +123,7 @@ P = {
             on_end = function()
                 vim.schedule(function()
                     if active_surface == surface then
-                        M.close()
-                        if surface.request.on_unexpected_close then
-                            surface.request.on_unexpected_close()
-                        end
+                        surface.request.cancel_composition()
                     end
                 end)
             end,
@@ -147,10 +149,10 @@ P = {
             end,
             request_cancel_composition = function() P.request_cancel_composition(surface) end,
             open_application_help = function()
-                local interaction = nvim_editor.capture_editing_context(surface.window)
+                local position = nvim_editor.get_cursor_position(surface.window)
                 application_help.open(function()
                     if active_surface == surface then
-                        nvim_editor.restore_editing_context(interaction)
+                        nvim_editor.start_insert_at(position)
                     end
                 end)
             end,
@@ -197,7 +199,7 @@ P = {
         if values then
             surface.request.on_confirm(values)
         elseif nvim_editor.is_in_insert_mode() then
-            vim.cmd.stopinsert()
+            nvim_editor.enter_normal_mode(surface.window)
         end
     end,
 
@@ -263,7 +265,7 @@ P = {
         if value_column and position.column >= value_column then
             property_suggestions.close()
             P.open_property_value_editor(surface, position.row)
-        else
+        elseif utils.is_blank_line(line:sub(position.column + 1)) then
             local collection_id = assert(collection_panel.get_active_collection_id(), "The collection panel must be open")
             P.open_property_suggestions(surface, collection_id, "explicit")
         end
@@ -281,6 +283,12 @@ P = {
             environment = surface.request.environment,
             on_select = function(property_id)
                 P.select_suggested_property(surface, anchor.row, property_id)
+            end,
+            on_dismiss = function(position)
+                if active_surface == surface and vim.api.nvim_win_is_valid(surface.window) then
+                    surface.auto_suggestion_row = position.row
+                    nvim_editor.start_insert_at(position)
+                end
             end,
             on_select_collection = collection_panel.select_collection_by_hint,
             show_message = function(message)
@@ -393,14 +401,9 @@ P = {
             return false
         end
 
+        local position = edit_position or nvim_editor.get_cursor_position(surface.window)
         if edit_position then
-            vim.api.nvim_win_set_cursor(surface.window, { row, edit_position.column })
-        end
-        local editing_context = nvim_editor.capture_editing_context(surface.window)
-        if edit_position then
-            editing_context.position = edit_position
-            editing_context.view.col = edit_position.column
-            editing_context.resume_insert = true
+            vim.api.nvim_win_set_cursor(surface.window, { row, position.column })
         end
 
         local _, values = input_buffer_parser.parse_document(nvim_editor.get_buffer_text(surface.buffer))
@@ -409,17 +412,9 @@ P = {
             current_value = current_value,
             context = { document_property_values = values, environment = surface.request.environment },
             on_finish = function(value)
-                local function resume_document()
-                    if active_surface == surface then
-                        P.finish_editing_value(surface, editing_context, property_id, value)
-                        composition_diagnostics.set_presentation_suspended(surface.diagnostics, false)
-                    end
-                end
-                -- A text editor's stopinsert takes effect after its keymap returns.
-                if nvim_editor.is_in_insert_mode() then
-                    vim.schedule(resume_document)
-                else
-                    resume_document()
+                if active_surface == surface then
+                    P.finish_editing_value(surface, position, property_id, value)
+                    composition_diagnostics.set_presentation_suspended(surface.diagnostics, false)
                 end
             end,
         })
@@ -430,25 +425,24 @@ P = {
     end,
 
     ---@param surface PropertyComposerInputSurface
-    ---@param editing_context NvimEditorEditingContext
+    ---@param position PropertyComposerEditorPosition
     ---@param property_id PropertyComposer.ElementId
     ---@param value PropertyComposer.Value?
-    finish_editing_value = function(surface, editing_context, property_id, value)
+    finish_editing_value = function(surface, position, property_id, value)
         if value == nil then
-            nvim_editor.restore_editing_context(editing_context)
+            nvim_editor.start_insert_at(position)
             return
         end
 
-        local row = editing_context.position.row
+        local row = position.row
         local formatted_declaration = input_buffer_formatter.format_declaration(property_id, value)
         nvim_editor.close_undo_block(surface.buffer)
         nvim_editor.replace_buffer_line(surface.buffer, row, formatted_declaration)
         if P.is_last_nonblank_line(surface.buffer, row) then
-            vim.api.nvim_set_current_win(surface.window)
             P.advance_to_next_property(surface, row)
         else
             nvim_editor.close_undo_block(surface.buffer)
-            nvim_editor.restore_editing_context(editing_context)
+            nvim_editor.start_insert_at(position)
         end
     end,
 

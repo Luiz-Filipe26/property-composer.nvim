@@ -62,6 +62,12 @@ M = {
         end
     end,
 
+    ---@return integer?
+    get_window = function()
+        local window = active_panel and active_panel.window
+        return window and vim.api.nvim_win_is_valid(window) and window or nil
+    end,
+
     ---@return PropertyComposer.CollectionId?
     get_active_collection_id = function()
         return active_panel and active_panel.active_collection_id
@@ -104,6 +110,10 @@ P = {
         panel.window = window
         P.render_collection(panel.buffer, window, panel.active_collection_id)
 
+        vim.api.nvim_create_autocmd("WinEnter", {
+            buffer = panel.buffer,
+            callback = function() nvim_editor.enter_normal_mode(window) end,
+        })
         nvim_editor.on_resize_while_buffer_exists(panel.buffer, { scope = "window", window_id = window }, function()
             if active_panel == panel then
                 P.render_collection(panel.buffer, window, panel.active_collection_id)

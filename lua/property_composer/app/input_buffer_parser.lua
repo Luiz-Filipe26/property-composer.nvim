@@ -31,6 +31,14 @@ local M, P
 
 ---@class PropertyInputBufferParser
 M = {
+    ---Check whether an ID can be written as the name in a declaration.
+    ---@param property_id PropertyComposer.ElementId
+    ---@return boolean
+    is_valid_property_id = function(property_id)
+        return property_id:match(PROPERTY_NAME_PATTERN) == property_id
+            and not property_id:find(ASSIGNMENT_OPERATOR, 1, true)
+    end,
+
     ---Return the first byte column after the assignment operator, even without a value.
     ---@param line_text string
     ---@return integer? column Zero-based byte offset, or nil without an assignment.

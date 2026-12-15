@@ -103,7 +103,7 @@ P = {
     ---@param editor PropertyTextEditorState
     open_suggestions = function(editor)
         local surface = editor.surface
-        local context = nvim_editor.capture_editing_context(surface.window)
+        local position = nvim_editor.get_cursor_position(surface.window)
         local draft = P.read_value(nvim_editor.get_buffer_text(surface.buffer), editor.request.scalar_type)
         editor.selecting_suggestion = true
         single_select.open({
@@ -115,25 +115,22 @@ P = {
                 editor.selecting_suggestion = false
                 if not surface.on_finish then return end
                 if value == nil then
-                    nvim_editor.restore_editing_context(context)
+                    nvim_editor.start_insert_at(position)
                 else
-                    P.replace_draft(surface, context, P.initial_text(value))
+                    P.replace_draft(surface, P.initial_text(value))
                 end
             end,
         })
     end,
 
     ---@param surface PropertyValueWindow
-    ---@param context NvimEditorEditingContext
     ---@param text string
-    replace_draft = function(surface, context, text)
-        vim.api.nvim_set_current_win(surface.window)
+    replace_draft = function(surface, text)
         nvim_editor.close_undo_block(surface.buffer)
         local lines = vim.split(text, "\n", { plain = true })
         nvim_editor.replace_buffer_lines(surface.buffer, lines)
         nvim_editor.close_undo_block(surface.buffer)
-        vim.api.nvim_win_set_cursor(surface.window, { #lines, #lines[#lines] })
-        if context.resume_insert then editor_window.start_typing_at_end(surface) end
+        nvim_editor.start_insert_at_end(surface.window)
     end,
 
     initial_text = function(value)

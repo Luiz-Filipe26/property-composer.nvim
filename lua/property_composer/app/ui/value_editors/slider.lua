@@ -63,10 +63,6 @@ P = {
     step = function(surface, request, draft, steps)
         local next_value = draft.value + steps * request.step
         if math.abs(next_value) < math.huge then
-            if not request.integer then
-                local decimal_format = "%." .. (request.precision or DEFAULT_DECIMAL_PRECISION) .. "f"
-                next_value = tonumber(vim.fn.printf(decimal_format, next_value))
-            end
             draft.value = utils.clamp(next_value, request.min, request.max)
             draft.has_current_value = true
             P.render(surface, draft, request)
@@ -74,7 +70,14 @@ P = {
     end,
 
     render = function(surface, draft, request)
-        local lines = { P.format_value_line(draft.value, request.step) }
+        local value_text
+        if request.integer then
+            value_text = formatter.format_value(draft.value)
+        else
+            local decimal_format = "%." .. (request.precision or DEFAULT_DECIMAL_PRECISION) .. "f"
+            value_text = vim.fn.printf(decimal_format, draft.value)
+        end
+        local lines = { P.format_value_line(value_text, request.step) }
         local range = P.format_range(draft.value, request)
         if range then
             table.insert(lines, 1, range)
@@ -88,10 +91,9 @@ P = {
         nvim_editor.replace_buffer_lines(surface.buffer, lines)
     end,
 
-    format_value_line = function(value, step)
+    format_value_line = function(value_text, step)
         local decrease_keys, increase_keys = keymaps.get_slider_step_display_keys()
         local step_text = formatter.format_value(step)
-        local value_text = formatter.format_value(value)
         local decrease_hint = #decrease_keys > 0 and (table.concat(decrease_keys, "/") .. " ◀ -" .. step_text .. " ") or ""
         local value_column = math.floor((WINDOW_WIDTH - vim.fn.strdisplaywidth(value_text)) / 2)
         local line = utils.pad_right(decrease_hint, value_column) .. value_text

@@ -37,7 +37,7 @@ M = {
         end
         local surface = { buffer = buffer, window = window, anchor = anchor, width = width, height = height,
             on_finish = on_finish }
-        vim.cmd.stopinsert()
+        nvim_editor.enter_normal_mode(window)
         nvim_editor.on_resize_while_buffer_exists(buffer, { scope = "editor" }, function()
             M.resize(surface, surface.height)
         end)
@@ -52,13 +52,11 @@ M = {
     ---Start editing at the end of the buffer, after any previous Insert session ends.
     ---@param surface PropertyValueWindow
     start_typing_at_end = function(surface)
-        if nvim_editor.is_in_insert_mode() then
-            vim.schedule(function()
-                if surface.on_finish then nvim_editor.start_insert_at_end(surface.window) end
-            end)
-        else
-            nvim_editor.start_insert_at_end(surface.window)
-        end
+        nvim_editor.enter_normal_mode(surface.window, function()
+            if surface.on_finish and vim.api.nvim_get_current_win() == surface.window then
+                nvim_editor.start_insert_at_end(surface.window)
+            end
+        end)
     end,
 
     ---@param surface PropertyValueWindow
@@ -83,11 +81,15 @@ M = {
         local on_finish = surface.on_finish
         if not on_finish then return end
         surface.on_finish = nil
-        if vim.api.nvim_get_current_win() == surface.window and nvim_editor.is_in_insert_mode() then
-            vim.cmd.stopinsert()
+        local function close()
+            nvim_editor.close_window_and_discard_buffer(surface.window, surface.buffer)
+            on_finish(value)
         end
-        nvim_editor.close_window_and_discard_buffer(surface.window, surface.buffer)
-        on_finish(value)
+        if vim.api.nvim_get_current_win() == surface.window then
+            nvim_editor.enter_normal_mode(surface.window, close)
+        else
+            close()
+        end
     end,
 
     ---Render a list and leave its focused row visible.
