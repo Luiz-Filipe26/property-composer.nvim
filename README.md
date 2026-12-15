@@ -3,9 +3,9 @@
 [![Neovim 0.11.0+](https://img.shields.io/badge/Neovim-0.11.0%2B-57A143?style=flat)](https://github.com/neovim/neovim/releases/tag/v0.11.0)
 [![MIT license](https://img.shields.io/badge/license-MIT-6e7781?style=flat)](LICENSE)
 
-Property Composer is a declarative, keyboard-driven interface for collecting and editing structured data in Neovim. Define a property catalog in Lua, open a composition, and receive validated values through a callback.
+Property Composer is a Neovim library for collecting and editing structured data through a declarative, keyboard-driven interface. Define a property catalog in Lua, open a composition, and receive validated values through a callback.
 
-The document is an editable Neovim buffer. Type or paste values directly, or use contextual suggestions to find properties and dedicated editors to change their values. After a failed confirmation, diagnostics update alongside the document as you edit.
+Use it to build interactive interfaces for project initialization, build configuration, plugin settings, and other structured editing workflows. The document is an editable Neovim buffer, combining direct text editing with contextual suggestions, dedicated value editors, and validation.
 
 ![Property Composer showing the collections panel, document, and open property selector](assets/overview.png)
 
@@ -33,7 +33,7 @@ For a manual installation, put the checkout on Neovim's `runtimepath` and load i
 
 ## Quick Start
 
-This example opens a catalog for build settings with a project name and a list of targets. Save the snippet as `build-settings.lua`, open the file in Neovim, and run `:luafile %`.
+This example uses a text editor for the project name, a single-select editor for the build mode, a slider for parallel jobs, and a list editor for build targets. Save the snippet as `build-settings.lua`, open the file in Neovim, and run `:luafile %`.
 
 ```lua
 local composer = require("property_composer")
@@ -67,6 +67,7 @@ composer.open_property_composer({
                 type = "list",
                 item_type = "string",
                 label = "Targets",
+                suggestions = { "smoke", "benchmark" },
                 editor = { type = "list", item_editor = { type = "text" } },
             },
         },
@@ -78,13 +79,13 @@ composer.open_property_composer({
 })
 ```
 
+To try list suggestions, place the cursor after `=` on the `targets` line and press **Ctrl+Space** to open the List Editor. Press **Ctrl+Space** again to choose a suggested target.
+
 ## Usage
 
 ### Editing a composition
 
 Use one assignment per line, such as `project_name = "Example"`, `jobs = 4`, `tests = true`, or `targets = ["unit", "integration"]`.
-
-The document opens in Insert mode and resumes in Insert after property suggestions or a value editor. Help returns to the surface that opened it. It resumes the document and the text and path editors in Insert mode, and the selection interfaces and collection panel in Normal mode.
 
 | Default key | Action |
 | --- | --- |
@@ -99,15 +100,15 @@ Selecting a new property inserts its declaration and opens its value editor when
 
 ### Validation and cancellation
 
-Press **Ctrl+S**, `:w`, `:write`, or `:wq` to validate and confirm. A valid document closes and calls `on_confirm`. An invalid document stays open and activates diagnostics. From then on, diagnostics stay visible in Normal and Insert mode and update after edits. Every confirmation validates the entire document.
+Press **Ctrl+S**, `:w`, `:write`, or `:wq` to validate and confirm. A valid document closes and calls `on_confirm`. An invalid document stays open and shows diagnostics that update as you edit. Every confirmation validates the entire document.
 
 ![Build settings with a missing required property and invalid values flagged in the document](assets/diagnostics.png)
 
 In the document, `:q`, `:quit`, or **Esc** in Normal mode requests cancellation. If the text differs from its initial state, the composer asks before discarding it. Use `:q!` to discard immediately.
 
-When the composition closes, it leaves Insert mode before closing its windows and returns focus to the caller's window in Normal mode. Neovim keeps that window's cursor and view. The consumer callback runs after closing and may open another composition immediately.
-
 ## Value Editors
+
+The shortcuts below are the defaults. Customize them through [`setup()`](#configuration).
 
 ### Text
 
@@ -190,6 +191,8 @@ require("property_composer").setup({
 | `environment` | Optional caller context with `cwd`. If omitted, the composer uses Neovim's current working directory. Path editors resolve relative paths against this directory. |
 | `on_confirm(values)` | Required callback. Receives the explicitly declared, validated values after the session closes. |
 | `on_cancel()` | Optional callback after cancellation. |
+
+Both callbacks run after the composition closes and can open a new composition immediately.
 
 The caller handles loading initial values, saving the result, and any further action. `default` supplies an initial value when inserting a property. Omitted properties stay absent from the result, even when they define a default.
 
