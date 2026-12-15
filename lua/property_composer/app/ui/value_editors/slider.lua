@@ -44,7 +44,7 @@ M = {
             has_current_value = initial ~= nil and utils.clamp(initial, request.min, request.max) == initial,
         }
         P.render(surface, draft, request)
-        keymaps.attach_value_control(surface.buffer, "n", {
+        editor_window.attach_controls(surface, "normal", {
             adjust = function(steps) P.step(surface, request, draft, steps) end,
             confirm = function() editor_window.finish(surface, draft.value) end,
             cancel = M.close,

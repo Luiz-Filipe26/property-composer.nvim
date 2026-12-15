@@ -1,3 +1,5 @@
+local application_help = require("property_composer.app.ui.application_help")
+local keymaps = require("property_composer.app.keymaps")
 local nvim_editor = require("property_composer.support.nvim_editor")
 local utils = require("property_composer.support.utils")
 
@@ -47,6 +49,16 @@ M = {
             end,
         })
         return surface
+    end,
+
+    ---Attach the value control's actions in the modes it uses.
+    ---@param surface PropertyValueWindow
+    ---@param mode "insert"|"normal" Mode used for primary interaction and return from help.
+    attach_controls = function(surface, mode, actions)
+        local modes = mode == "insert" and { "n", "i" } or "n"
+        keymaps.attach_value_control(surface.buffer, modes, actions, function()
+            application_help.open_from(surface.window, mode)
+        end)
     end,
 
     ---Start editing at the end of the buffer, after any previous Insert session ends.

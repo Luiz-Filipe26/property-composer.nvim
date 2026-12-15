@@ -206,6 +206,7 @@
 ---Repeated values may be permitted.
 ---@class PropertyComposer.ListElementBase<T>: PropertyComposer.ElementBase<T[]>
 ---@field type "list"
+---@field suggestions? T[]|fun(context: PropertyComposer.Context): T[] Advisory item values for the List Editor, resolved when the editor opens.
 ---@field constraints? PropertyComposer.CollectionConstraints
 
 ---@class PropertyComposer.StringListElement: PropertyComposer.ListElementBase<string>

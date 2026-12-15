@@ -9,6 +9,20 @@ local utils = require("property_composer.support.utils")
 
 ---@class PropertyValueChoices
 local M = {
+    ---Build choices for advisory suggestions in their declared order.
+    ---@param suggestions? PropertyComposer.Scalar[]
+    ---@param kind PropertyComposer.ScalarType
+    ---@return PropertyComposer.Option[]
+    suggestion_options = function(suggestions, kind)
+        local options = {}
+        for _, value in ipairs(suggestions or {}) do
+            if utils.matches_scalar_type(value, kind) then
+                options[#options + 1] = { value = value, label = formatter.format_value(value) }
+            end
+        end
+        return options
+    end,
+
     ---Represent an old choice that is missing from the available options.
     unavailable = function(value, reason)
         return { value = value, label = formatter.format_value(value), enabled = false, disabled_reason = reason }

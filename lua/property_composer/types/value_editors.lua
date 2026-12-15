@@ -26,7 +26,7 @@
 ---@class PropertyComposer.PathEditor
 ---@field type "path"
 ---@field kind PropertyComposer.PathKind
----@field allow_new? boolean Defaults to true. Allows nonexistent paths in the editor. Existing paths must match kind. Validate document paths with the property validator.
+---@field allow_new? boolean Defaults to true. Allows nonexistent paths in the editor. Existing paths must match kind. Direct document edits are subject to the property validator.
 
 
 -- ------------------------------------------------------------

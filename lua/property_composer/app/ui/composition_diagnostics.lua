@@ -1,7 +1,6 @@
 local parser = require("property_composer.app.input_buffer_parser")
 local nvim_editor = require("property_composer.support.nvim_editor")
 local property_validator = require("property_composer.app.property_validator")
-local utils = require("property_composer.support.utils")
 
 local namespace = nvim_editor.create_namespace_ctx()
 local DISPLAY_OPTIONS = {
@@ -16,10 +15,8 @@ local DISPLAY_OPTIONS = {
 ---@field buffer integer
 ---@field elements PropertyComposer.Elements
 ---@field environment PropertyComposer.Environment
----@field attempted_confirmation boolean
 ---@field active boolean
----@field presentation_suspended boolean
----@field request_refresh fun()
+---@field diagnostic_tick? integer Changedtick of the last published validation, after activation.
 ---@field missing_line_count integer
 
 ---@class CompositionDiagnosticResult
@@ -31,7 +28,7 @@ local M, P
 
 ---@class PropertyComposerDiagnostics
 M = {
-    ---Validate a document and observe it for as long as its input buffer exists.
+    ---Track changes to the document once diagnostics have been activated.
     ---@param buffer integer
     ---@param elements PropertyComposer.Elements
     ---@param environment PropertyComposer.Environment
@@ -41,48 +38,30 @@ M = {
             buffer = buffer,
             elements = elements,
             environment = environment,
-            attempted_confirmation = false,
             active = true,
-            presentation_suspended = false,
             missing_line_count = 0,
         }
-        session.request_refresh = utils.coalesce_scheduled(function()
-            P.refresh(session)
-        end)
         P.observe_document(session)
-        P.refresh(session, P.validate_document(session))
         return session
     end,
 
-    ---Hide the document diagnostics or refresh them after the current focus and mode transition.
-    ---@param session CompositionDiagnosticSession
-    ---@param suspended boolean
-    set_presentation_suspended = function(session, suspended)
-        if not session.active then
-            return
-        end
-
-        session.presentation_suspended = suspended
-        if suspended then
-            P.hide(session)
-        else
-            session.request_refresh()
-        end
-    end,
-
-    ---Validate immediately, including missing required properties from now on.
+    ---Validate the full document immediately and activate diagnostics on failure.
     ---@param session CompositionDiagnosticSession
     ---@return PropertyComposer.Values? values Nil when the document has errors.
     validate_for_confirmation = function(session)
         if not session.active then
             return nil
         end
-        session.attempted_confirmation = true
+        local tick = vim.api.nvim_buf_get_changedtick(session.buffer)
         local result = P.validate_document(session)
-        P.refresh(session, result)
-        if session.active and #result.line_diagnostics == 0 and #result.missing_messages == 0 then
+        if not session.active then
+            return nil
+        end
+        if #result.line_diagnostics == 0 and #result.missing_messages == 0 then
             return result.values
         end
+        session.diagnostic_tick = tick
+        P.show(session, result)
         return nil
     end,
 }
@@ -93,21 +72,17 @@ P = {
     observe_document = function(session)
         local buffer = session.buffer
         local group = vim.api.nvim_create_augroup("PropertyComposerDiagnostics" .. buffer, { clear = true })
-        local request_refresh = session.request_refresh
-        vim.api.nvim_create_autocmd("ModeChanged", {
+        vim.api.nvim_create_autocmd({ "TextChanged", "TextChangedI" }, {
             group = group,
             buffer = buffer,
             callback = function()
-                local event = vim.v.event
-                ---@cast event { old_mode: string, new_mode: string }
-                if nvim_editor.is_in_insert_mode(event.old_mode) ~= nvim_editor.is_in_insert_mode(event.new_mode) then
-                    request_refresh()
+                local tick = vim.api.nvim_buf_get_changedtick(buffer)
+                -- Neovim can report the same change in both modes.
+                if session.diagnostic_tick and session.diagnostic_tick ~= tick then
+                    session.diagnostic_tick = tick
+                    P.show(session, P.validate_document(session))
                 end
             end,
-        })
-        vim.api.nvim_create_autocmd({ "WinEnter", "WinLeave", "BufEnter", "BufLeave" }, {
-            group = group,
-            callback = request_refresh,
         })
 
         vim.api.nvim_create_autocmd("WinResized", {
@@ -124,7 +99,6 @@ P = {
             end,
         })
         nvim_editor.observe_buffer(buffer, {
-            on_change = request_refresh,
             on_end = function() P.stop_observing(session, group) end,
         })
     end,
@@ -148,30 +122,11 @@ P = {
     end,
 
     ---@param session CompositionDiagnosticSession
-    ---@param result? CompositionDiagnosticResult A result already computed synchronously.
-    refresh = function(session, result)
-        if not session.active then
-            return
-        end
-        if session.presentation_suspended or P.is_editing_document(session) then
-            P.hide(session)
-        else
-            P.show(session, result or P.validate_document(session))
-        end
-    end,
-
-    ---@param session CompositionDiagnosticSession
-    ---@return boolean
-    is_editing_document = function(session)
-        return vim.api.nvim_get_current_buf() == session.buffer and nvim_editor.is_in_insert_mode()
-    end,
-
-    ---@param session CompositionDiagnosticSession
     ---@return CompositionDiagnosticResult
     validate_document = function(session)
         local declarations, values = parser.parse_document(nvim_editor.get_buffer_text(session.buffer))
         local context = { document_property_values = values, environment = session.environment }
-        local issues = property_validator.validate(declarations, session.elements, context, session.attempted_confirmation)
+        local issues = property_validator.validate(declarations, session.elements, context)
         local diagnostics, missing = {}, {}
         for _, declaration in ipairs(declarations) do
             if declaration.error then
@@ -243,13 +198,6 @@ P = {
                 vim.fn.winrestview(view)
             end
         end)
-    end,
-
-    ---@param session CompositionDiagnosticSession
-    hide = function(session)
-        session.missing_line_count = 0
-        vim.diagnostic.hide(namespace.id, session.buffer)
-        namespace:clear_buffer(session.buffer)
     end,
 }
 

@@ -9,7 +9,7 @@ local EXTRA_WIDTH = 2
 ---@class PropertyComposerHelpPopup
 ---@field buffer integer
 ---@field window? integer
----@field on_close fun()
+---@field resume fun()
 
 ---@type PropertyComposerHelpPopup?
 local active_popup
@@ -17,10 +17,10 @@ local M, P
 
 ---@class PropertyComposerApplicationHelp
 M = {
-    ---Open application help and call on_close once after dismissing it.
-    ---If help is already open, keep that popup and its original callback.
-    ---@param on_close fun()
-    open = function(on_close)
+    ---Open help and resume interaction in the surface that opened it on dismissal.
+    ---@param window integer
+    ---@param mode "insert"|"normal" Mode used by the originating surface.
+    open_from = function(window, mode)
         if active_popup then
             return
         end
@@ -31,7 +31,18 @@ M = {
             return
         end
 
-        local popup = { buffer = nvim_editor.create_display_buffer(), on_close = on_close }
+        local position = mode == "insert" and nvim_editor.get_cursor_position(window) or nil
+        local popup = {
+            buffer = nvim_editor.create_display_buffer(),
+            resume = function()
+                if not vim.api.nvim_win_is_valid(window) then return end
+                if position then
+                    nvim_editor.start_insert_at(position)
+                else
+                    nvim_editor.enter_normal_mode(window)
+                end
+            end,
+        }
         local opened, failure = pcall(P.open_popup, popup, config, lines)
         if not opened then
             nvim_editor.close_window_and_discard_buffer(popup.window, popup.buffer)
@@ -40,7 +51,7 @@ M = {
         active_popup = popup
     end,
 
-    ---Release the popup resources before calling the opener's callback.
+    ---Release the popup during composition teardown.
     close = function()
         local popup = active_popup
         if not popup then
@@ -49,18 +60,24 @@ M = {
 
         active_popup = nil
         nvim_editor.close_window_and_discard_buffer(popup.window, popup.buffer)
-        popup.on_close()
     end,
 }
 
 ---@class PropertyComposerApplicationHelpPrivate
 P = {
+    dismiss = function()
+        local popup = active_popup
+        if not popup then return end
+        M.close()
+        popup.resume()
+    end,
+
     ---@param popup PropertyComposerHelpPopup
     ---@param config vim.api.keyset.win_config
     ---@param lines string[]
     open_popup = function(popup, config, lines)
         nvim_editor.replace_buffer_lines(popup.buffer, lines)
-        keymaps.attach_application_help(popup.buffer, M.close)
+        keymaps.attach_application_help(popup.buffer, P.dismiss)
         popup.window = nvim_editor.open_window(popup.buffer, true, config, { wrap = true })
         vim.wo[popup.window].winblend = 0
         nvim_editor.enter_normal_mode(popup.window)
@@ -70,7 +87,7 @@ P = {
             if active_popup == popup then
                 vim.schedule(function()
                     if active_popup == popup then
-                        M.close()
+                        P.dismiss()
                     end
                 end)
             end

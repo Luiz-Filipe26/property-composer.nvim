@@ -29,6 +29,15 @@ M = {
         return unique
     end,
 
+    ---Check the Lua representation of a scalar property or list item.
+    ---@param value PropertyComposer.Value?
+    ---@param kind PropertyComposer.ScalarType
+    ---@return boolean
+    matches_scalar_type = function(value, kind)
+        local lua_type = kind == "integer" and "number" or kind == "color" and "string" or kind
+        return type(value) == lua_type and (kind ~= "integer" or value % 1 == 0)
+    end,
+
     ---Limit a number to the supplied bounds. An omitted bound has no effect.
     ---@param value number
     ---@param min? number

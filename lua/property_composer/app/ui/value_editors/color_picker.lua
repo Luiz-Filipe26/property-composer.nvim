@@ -1,5 +1,4 @@
 local editor_window = require("property_composer.app.ui.value_editors.support.editor_window")
-local keymaps = require("property_composer.app.keymaps")
 local nvim_editor = require("property_composer.support.nvim_editor")
 
 local WINDOW_WIDTH = 36
@@ -31,7 +30,7 @@ M = {
         active_window = surface
         local draft = { channels = channels, has_current_value = has_current_value }
         P.render(surface, draft, 1)
-        keymaps.attach_value_control(surface.buffer, "n", {
+        editor_window.attach_controls(surface, "normal", {
             next_item = function() P.move_channel(surface, draft, 1) end,
             previous_item = function() P.move_channel(surface, draft, -1) end,
             adjust = function(steps) P.adjust(surface, draft, steps) end,

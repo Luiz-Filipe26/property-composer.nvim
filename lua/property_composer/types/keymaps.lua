@@ -12,7 +12,6 @@
 ---@field cancel_composition? PropertyComposer.Keymap
 
 ---@class PropertyComposer.CompositionBufferKeymaps
----@field request_contextual_assistance? PropertyComposer.Keymap Request contextual assistance in the document.
 ---@field advance_to_next_line? PropertyComposer.Keymap
 
 ---@class PropertyComposer.ContextualSelectorKeymaps
@@ -47,4 +46,5 @@
 ---@field value_editor? PropertyComposer.ValueEditorKeymaps
 ---@field list_editor? PropertyComposer.ListEditorKeymaps
 ---@field activate_collection_hint? PropertyComposer.Keymap
----@field help? PropertyComposer.Keymap Open the Property Composer help.
+---@field request_contextual_assistance? PropertyComposer.Keymap Show properties or edit a value in the document, or suggest list items when available. Defaults to "<C-Space>".
+---@field help? PropertyComposer.Keymap Open the Property Composer help from the document, collection panel, property selector, or value editor.

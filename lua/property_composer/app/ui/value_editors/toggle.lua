@@ -1,5 +1,4 @@
 local editor_window = require("property_composer.app.ui.value_editors.support.editor_window")
-local keymaps = require("property_composer.app.keymaps")
 local nvim_editor = require("property_composer.support.nvim_editor")
 
 local WINDOW_WIDTH = 34
@@ -22,7 +21,7 @@ M = {
         active_window = surface
         local draft = { value = request.current_value == true, has_current_value = request.current_value ~= nil }
         P.render(surface, draft)
-        keymaps.attach_value_control(surface.buffer, "n", {
+        editor_window.attach_controls(surface, "normal", {
             toggle = function()
                 draft.value = not draft.value
                 draft.has_current_value = true

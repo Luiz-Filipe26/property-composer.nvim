@@ -13,13 +13,6 @@ local M, P
 
 ---@class PropertyComposerFilesystem
 M = {
-    ---Report whether the prefix contains a directory separator for this platform.
-    ---@param prefix string
-    ---@return boolean
-    has_path_separator = function(prefix)
-        return prefix:find(PATH_SEPARATOR_PATTERN) ~= nil
-    end,
-
     ---Find paths matching the portion of the last segment already typed.
     ---Directories are also offered for file targets so the user can descend.
     ---@param prefix string

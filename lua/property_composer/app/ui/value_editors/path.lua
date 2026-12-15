@@ -1,6 +1,5 @@
 local editor_window = require("property_composer.app.ui.value_editors.support.editor_window")
 local filesystem = require("property_composer.support.filesystem")
-local keymaps = require("property_composer.app.keymaps")
 local nvim_editor = require("property_composer.support.nvim_editor")
 local utils = require("property_composer.support.utils")
 
@@ -64,7 +63,7 @@ M = {
 P = {
     ---@param editor PropertyPathEditorState
     attach_actions = function(editor)
-        keymaps.attach_value_control(editor.surface.buffer, { "n", "i" }, {
+        editor_window.attach_controls(editor.surface, "insert", {
             next_item = function() return P.move_candidate(editor, 1) end,
             previous_item = function() return P.move_candidate(editor, -1) end,
             confirm = function()
@@ -182,7 +181,7 @@ P = {
     read_prefix = function(surface)
         local position = nvim_editor.get_cursor_position(surface.window)
         local text = nvim_editor.get_buffer_prefix(surface.buffer, position.row, position.column)
-        if filesystem.has_path_separator(text) then
+        if text ~= "" then
             return { row = position.row, column = position.column, text = text }
         end
     end,

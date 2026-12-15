@@ -1,9 +1,11 @@
+local choice_list = require("property_composer.app.ui.value_editors.support.choice_list")
 local editor_window = require("property_composer.app.ui.value_editors.support.editor_window")
 local formatter = require("property_composer.app.input_buffer_formatter")
 local keymaps = require("property_composer.app.keymaps")
 local nvim_editor = require("property_composer.support.nvim_editor")
 local parser = require("property_composer.app.input_buffer_parser")
 local single_select = require("property_composer.app.ui.value_editors.single_select")
+local utils = require("property_composer.support.utils")
 
 local WINDOW_WIDTH = 64
 local FIELD_HEIGHT = 1
@@ -32,7 +34,7 @@ local suggestion_marks = nvim_editor.create_namespace_ctx()
 M = {
     ---@param request PropertyTextEditorRequest
     open = function(request)
-        local options = P.build_suggestion_options(request)
+        local options = choice_list.suggestion_options(request.suggestions, request.scalar_type)
         local suggestion_keys = keymaps.get_text_suggestions_display_keys()
         local can_open_suggestions = #options > 0 and #suggestion_keys > 0
         local height = FIELD_HEIGHT + (can_open_suggestions and 1 or 0)
@@ -45,7 +47,7 @@ M = {
         editor = { surface = surface, request = request, suggestion_options = options }
         active_editor = editor
         nvim_editor.initialize_editable_buffer(surface.buffer, P.initial_text(request.current_value))
-        keymaps.attach_value_control(surface.buffer, { "n", "i" }, {
+        editor_window.attach_controls(surface, "insert", {
             confirm = function() P.confirm(surface, request) end,
             cancel = M.close,
             open_suggestions = can_open_suggestions and function() P.open_suggestions(editor) end or nil,
@@ -72,18 +74,6 @@ P = {
         active_editor = nil
         if editor.selecting_suggestion then single_select.close() end
         editor.request.on_finish(value)
-    end,
-
-    ---@param request PropertyTextEditorRequest
-    ---@return PropertyComposer.Option[]
-    build_suggestion_options = function(request)
-        local options = {}
-        for _, value in ipairs(request.suggestions or {}) do
-            if P.matches_scalar_type(value, request.scalar_type) then
-                options[#options + 1] = { value = value, label = formatter.format_value(value) }
-            end
-        end
-        return options
     end,
 
     ---@param buffer integer
@@ -172,15 +162,10 @@ P = {
             return nil, "Expected a single value"
         end
         local value, issue = parser.parse_value(text)
-        if issue or not P.matches_scalar_type(value, kind) then
+        if issue or not utils.matches_scalar_type(value, kind) then
             return nil, "Expected " .. kind
         end
         return value
-    end,
-
-    matches_scalar_type = function(value, kind)
-        local lua_type = kind == "integer" and "number" or kind == "color" and "string" or kind
-        return type(value) == lua_type and (kind ~= "integer" or value % 1 == 0)
     end,
 }
 

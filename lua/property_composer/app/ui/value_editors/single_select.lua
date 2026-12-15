@@ -1,6 +1,5 @@
 local choice_list = require("property_composer.app.ui.value_editors.support.choice_list")
 local editor_window = require("property_composer.app.ui.value_editors.support.editor_window")
-local keymaps = require("property_composer.app.keymaps")
 local nvim_editor = require("property_composer.support.nvim_editor")
 
 local WINDOW_WIDTH = 62
@@ -29,7 +28,7 @@ M = {
         choice_list.render(surface, choices, focused_row, function(choice)
             return choice.marked and "● " or "  "
         end)
-        keymaps.attach_value_control(surface.buffer, "n", {
+        editor_window.attach_controls(surface, "normal", {
             next_item = function() choice_list.move(surface, #choices, 1) end,
             previous_item = function() choice_list.move(surface, #choices, -1) end,
             confirm = function()

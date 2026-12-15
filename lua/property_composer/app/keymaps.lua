@@ -4,8 +4,9 @@ local utils = require("property_composer.support.utils")
 local defaults = {
     activate_collection_hint = "<C-g>",
     help = "<F1>",
+    request_contextual_assistance = "<C-Space>",
     property_composer = { confirm_composition = "<C-s>", cancel_composition = "<Esc>" },
-    composition_buffer = { request_contextual_assistance = "<C-Space>", advance_to_next_line = "<CR>" },
+    composition_buffer = { advance_to_next_line = "<CR>" },
     contextual_selector = {
         focus_next_item = "<Tab>",
         focus_previous_item = "<S-Tab>",
@@ -18,7 +19,10 @@ local defaults = {
         increase_value = "l", decrease_value = "h",
         increase_value_coarsely = "L", decrease_value_coarsely = "H",
     },
-    list_editor = { add_item = "a", edit_item = "e", remove_item = "d", move_item_up = "K", move_item_down = "J" },
+    list_editor = {
+        add_item = "a", edit_item = "e", remove_item = "d",
+        move_item_up = "K", move_item_down = "J",
+    },
 }
 
 local HELP_CLOSE_KEYS = { "q", "<Esc>" }
@@ -77,6 +81,7 @@ M = {
         local keys = active_keymaps.list_editor
         return {
             add_item = P.format_keymap_for_display(keys.add_item),
+            request_contextual_assistance = P.format_keymap_for_display(active_keymaps.request_contextual_assistance),
             edit_item = P.format_keymap_for_display(keys.edit_item),
             remove_item = P.format_keymap_for_display(keys.remove_item),
             move_item_up = P.format_keymap_for_display(keys.move_item_up),
@@ -99,7 +104,7 @@ M = {
         local bindings = {
             { P.include_shifted_control_key(composer.confirm_composition, "s"), "Confirm composition" },
             { composer.cancel_composition, "Request cancellation of the composition (Normal mode)" },
-            { input.request_contextual_assistance, "Show properties or edit the current value" },
+            { active_keymaps.request_contextual_assistance, "Show properties, edit a value, or suggest list items" },
             { P.include_shifted_control_key(active_keymaps.activate_collection_hint, "g"), "Choose a collection by hint" },
             { input.advance_to_next_line, "Continue on the next line" },
             { selector.focus_next_item, "Next suggestion, choice, list item, channel, or path candidate" },
@@ -150,7 +155,7 @@ M = {
         local bindings = {
             { active_keymaps.help, "Open help", actions.open_application_help },
             { P.include_shifted_control_key(composer.confirm_composition, "s"), "Confirm composition", actions.confirm_composition },
-            { input.request_contextual_assistance, "Show properties or edit the current value", actions.request_contextual_assistance },
+            { active_keymaps.request_contextual_assistance, "Show properties or edit the current value", actions.request_contextual_assistance },
             { input.advance_to_next_line, "Continue on the next line", actions.advance_to_next_property },
             { P.include_shifted_control_key(active_keymaps.activate_collection_hint, "g"), "Select a collection by hint", actions.select_collection },
         }
@@ -159,10 +164,15 @@ M = {
         P.attach(buffer, "n", bindings)
     end,
 
+    attach_collection_panel = function(buffer, open_help)
+        P.attach(buffer, "n", { { active_keymaps.help, "Open help", open_help } })
+    end,
+
     ---Attach navigation and selection for the property suggestions popup.
     attach_property_suggestions = function(buffer, actions)
         local keys = active_keymaps.contextual_selector
         P.attach(buffer, "n", {
+            { active_keymaps.help, "Open help", actions.open_application_help },
             { keys.focus_next_item, "Next property", actions.next_item },
             { keys.focus_previous_item, "Previous property", actions.previous_item },
             { keys.confirm_selection, "Select property", actions.confirm },
@@ -172,11 +182,12 @@ M = {
     end,
 
     ---Attach the actions offered by a value control in its own buffer.
-    attach_value_control = function(buffer, modes, actions)
+    attach_value_control = function(buffer, modes, actions, open_help)
         local editor = active_keymaps.value_editor
         local selector = active_keymaps.contextual_selector
         local slider = active_keymaps.slider
         local bindings = {
+            { active_keymaps.help, "Open help", open_help },
             { editor.confirm_value, "Confirm value", actions.confirm },
             { editor.cancel_editing, "Cancel editing", actions.cancel },
         }
@@ -213,7 +224,8 @@ M = {
         local keys = active_keymaps.list_editor
         local editor_keys = active_keymaps.value_editor
 
-        P.attach(buffer, "n", {
+        local bindings = {
+            { active_keymaps.help, "Open help", actions.open_application_help },
             { keys.add_item,              "Add item",       actions.add_item },
             { keys.edit_item,             "Edit item",      actions.edit_item },
             { keys.remove_item,           "Remove item",    actions.remove_item },
@@ -223,7 +235,15 @@ M = {
             { active_keymaps.contextual_selector.focus_previous_item, "Previous item", actions.previous_item },
             { editor_keys.confirm_value,  "Confirm",        actions.confirm },
             { editor_keys.cancel_editing, "Cancel",         actions.cancel },
-        })
+        }
+        if actions.request_contextual_assistance then
+            bindings[#bindings + 1] = {
+                active_keymaps.request_contextual_assistance,
+                "Choose a suggested list item",
+                actions.request_contextual_assistance,
+            }
+        end
+        P.attach(buffer, "n", bindings)
     end,
 }
 

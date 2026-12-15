@@ -133,6 +133,7 @@ P = {
                 item_type = property.item_type, item_editor = editor.item_editor, environment = request.context.environment,
                 item_color = property.item_type == "color" and { format = property.format, alpha = property.alpha } or nil,
                 current_values = type(value) == "table" and value or nil,
+                suggestions = P.resolve_suggestions(property.suggestions, request.context),
             }
         end
     end,

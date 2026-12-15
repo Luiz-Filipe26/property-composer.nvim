@@ -1,3 +1,4 @@
+local application_help = require("property_composer.app.ui.application_help")
 local choice_list = require("property_composer.app.ui.value_editors.support.choice_list")
 local color_picker = require("property_composer.app.ui.value_editors.color_picker")
 local editor_window = require("property_composer.app.ui.value_editors.support.editor_window")
@@ -5,6 +6,7 @@ local formatter = require("property_composer.app.input_buffer_formatter")
 local keymaps = require("property_composer.app.keymaps")
 local nvim_editor = require("property_composer.support.nvim_editor")
 local path = require("property_composer.app.ui.value_editors.path")
+local single_select = require("property_composer.app.ui.value_editors.single_select")
 local slider = require("property_composer.app.ui.value_editors.slider")
 local text = require("property_composer.app.ui.value_editors.text")
 local toggle = require("property_composer.app.ui.value_editors.toggle")
@@ -15,6 +17,7 @@ local MIN_WINDOW_HEIGHT = 4
 local MAX_WINDOW_HEIGHT = 10
 local LEGEND_ACTIONS = {
     { "add_item", "Add" },
+    { "request_contextual_assistance", "Suggestions" },
     { "edit_item", "Edit" },
     { "remove_item", "Remove" },
     { "move_item_up", "Move up" },
@@ -26,6 +29,7 @@ local LEGEND_ACTIONS = {
 ---@field current_values? PropertyComposer.Scalar[]
 ---@field item_type PropertyComposer.ScalarType
 ---@field item_editor PropertyComposer.ListItemEditor
+---@field suggestions? PropertyComposer.Scalar[]
 ---@field environment PropertyComposer.Environment
 ---@field item_color? {format: PropertyComposer.ColorFormat, alpha: boolean?}
 ---@field on_finish fun(value: PropertyComposer.Scalar[]?)
@@ -34,6 +38,7 @@ local LEGEND_ACTIONS = {
 ---@field surface PropertyValueWindow
 ---@field request PropertyListEditorRequest
 ---@field items PropertyComposer.Scalar[]
+---@field suggestion_options PropertyComposer.Option[]
 ---@field close_item? fun()
 
 ---@type PropertyListEditorState?
@@ -47,7 +52,9 @@ M = {
         local items = vim.list_slice(request.current_values or {})
         local title = request.current_values == nil and request.title .. " · No valid current value" or request.title
         local height = math.min(MAX_WINDOW_HEIGHT, math.max(MIN_WINDOW_HEIGHT, #items))
-        local legend = P.format_legend()
+        local options = choice_list.suggestion_options(request.suggestions, request.item_type)
+        local has_suggestions = #options > 0
+        local legend = P.format_legend(has_suggestions)
         local width = math.max(WINDOW_WIDTH, vim.fn.strdisplaywidth(legend))
         local surface = editor_window.open(title, width, height, function(value)
             P.finish_list(request, value)
@@ -55,14 +62,16 @@ M = {
         if legend ~= "" then
             vim.api.nvim_win_set_config(surface.window, { footer = { { legend, "Comment" } } })
         end
-        local list = { surface = surface, request = request, items = items }
+        local list = { surface = surface, request = request, items = items, suggestion_options = options }
         active_list = list
         P.render(list, 1)
         keymaps.attach_list_editor(surface.buffer, {
+            open_application_help = function() application_help.open_from(surface.window, "normal") end,
             next_item = function() choice_list.move(surface, #items, 1) end,
             previous_item = function() choice_list.move(surface, #items, -1) end,
-            add_item = function() P.open_item(list, true) end,
-            edit_item = function() P.open_item(list, false) end,
+            add_item = function() P.open_item(list, "add") end,
+            request_contextual_assistance = has_suggestions and function() P.open_item(list, "add_suggested") end or nil,
+            edit_item = function() P.open_item(list, "edit") end,
             remove_item = function() P.remove_item(list) end,
             move_item_up = function() P.move_item(list, -1) end,
             move_item_down = function() P.move_item(list, 1) end,
@@ -81,13 +90,14 @@ M = {
 
 ---@class PropertyListEditorPrivate
 P = {
+    ---@param has_suggestions boolean
     ---@return string
-    format_legend = function()
+    format_legend = function(has_suggestions)
         local keys_by_action = keymaps.get_list_editor_display_keys()
         local shortcuts = {}
         for _, action in ipairs(LEGEND_ACTIONS) do
             local keys = keys_by_action[action[1]]
-            if #keys > 0 then
+            if #keys > 0 and (action[1] ~= "request_contextual_assistance" or has_suggestions) then
                 shortcuts[#shortcuts + 1] = table.concat(keys, "/") .. " " .. action[2]
             end
         end
@@ -113,7 +123,10 @@ P = {
             #lines > 0 and math.min(row, #lines) or nil)
     end,
 
-    open_item = function(list, adding)
+    ---@param list PropertyListEditorState
+    ---@param action "add"|"add_suggested"|"edit"
+    open_item = function(list, action)
+        local adding = action ~= "edit"
         local surface = list.surface
         local row = nvim_editor.get_cursor_row(surface.window)
         if not adding and #list.items == 0 then return end
@@ -135,9 +148,19 @@ P = {
                 end
             end,
         }
+        if action == "add_suggested" then
+            list.close_item = single_select.close
+            single_select.open({
+                title = "Suggested list items",
+                options = list.suggestion_options,
+                show_current_value_status = false,
+                on_finish = request.on_finish,
+            })
+            return
+        end
         if not adding then
             local item = list.items[row]
-            if P.matches_item_type(item, spec.item_type) then
+            if utils.matches_scalar_type(item, spec.item_type) then
                 request.current_value = item
             end
         end
@@ -168,13 +191,6 @@ P = {
             request.placeholder = item_editor.placeholder
             text.open(request)
         end
-    end,
-
-    matches_item_type = function(value, kind)
-        if kind == "integer" then
-            return type(value) == "number" and value % 1 == 0
-        end
-        return type(value) == (kind == "color" and "string" or kind)
     end,
 
     remove_item = function(list)

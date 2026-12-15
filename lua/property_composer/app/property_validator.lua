@@ -14,9 +14,8 @@ M = {
     ---@param declarations PropertyInputDocumentLine[]
     ---@param elements PropertyComposer.Elements
     ---@param context PropertyComposer.Context
-    ---@param check_required_properties boolean
     ---@return PropertyValidationIssue[]
-    validate = function(declarations, elements, context, check_required_properties)
+    validate = function(declarations, elements, context)
         local issues = {}
         local declared = {}
         for _, declaration in ipairs(declarations) do
@@ -32,9 +31,7 @@ M = {
             end
         end
 
-        if check_required_properties then
-            P.append_missing_required(issues, elements, declared, context)
-        end
+        P.append_missing_required(issues, elements, declared, context)
         return issues
     end,
 }

@@ -1,3 +1,4 @@
+local application_help = require("property_composer.app.ui.application_help")
 local input_buffer_formatter = require("property_composer.app.input_buffer_formatter")
 local input_buffer_parser = require("property_composer.app.input_buffer_parser")
 local keymaps = require("property_composer.app.keymaps")
@@ -261,6 +262,9 @@ P = {
     ---@param popup PropertySuggestionsPopup
     attach_popup_keymaps = function(popup)
         keymaps.attach_property_suggestions(popup.buffer, {
+            open_application_help = function()
+                application_help.open_from(assert(popup.window), "normal")
+            end,
             next_item = function()
                 P.move_selection(popup, 1)
             end,

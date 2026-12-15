@@ -1,3 +1,4 @@
+local application_help = require("property_composer.app.ui.application_help")
 local keymaps = require("property_composer.app.keymaps")
 local nvim_editor = require("property_composer.support.nvim_editor")
 local property_catalog_resolver = require("property_composer.app.property_catalog_resolver")
@@ -108,6 +109,9 @@ P = {
             wrap = false,
         })
         panel.window = window
+        keymaps.attach_collection_panel(panel.buffer, function()
+            application_help.open_from(window, "normal")
+        end)
         P.render_collection(panel.buffer, window, panel.active_collection_id)
 
         vim.api.nvim_create_autocmd("WinEnter", {

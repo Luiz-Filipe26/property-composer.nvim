@@ -149,12 +149,7 @@ P = {
             end,
             request_cancel_composition = function() P.request_cancel_composition(surface) end,
             open_application_help = function()
-                local position = nvim_editor.get_cursor_position(surface.window)
-                application_help.open(function()
-                    if active_surface == surface then
-                        nvim_editor.start_insert_at(position)
-                    end
-                end)
+                application_help.open_from(surface.window, "insert")
             end,
         })
     end,
@@ -407,21 +402,16 @@ P = {
         end
 
         local _, values = input_buffer_parser.parse_document(nvim_editor.get_buffer_text(surface.buffer))
-        local opened = property_value_editor.open({
+        return property_value_editor.open({
             property = property,
             current_value = current_value,
             context = { document_property_values = values, environment = surface.request.environment },
             on_finish = function(value)
                 if active_surface == surface then
                     P.finish_editing_value(surface, position, property_id, value)
-                    composition_diagnostics.set_presentation_suspended(surface.diagnostics, false)
                 end
             end,
         })
-        if opened then
-            composition_diagnostics.set_presentation_suspended(surface.diagnostics, true)
-        end
-        return opened
     end,
 
     ---@param surface PropertyComposerInputSurface
